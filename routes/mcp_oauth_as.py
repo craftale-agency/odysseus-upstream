@@ -262,23 +262,72 @@ def _oauth_error(error: str, description: str, status: int = 400) -> JSONRespons
     )
 
 
-def _consent_html(txn_id: str, client_name: str) -> str:
+def _consent_html(txn_id: str, client_name: str, user: str = "", redirect_uri: str = "", nonce: str = "") -> str:
+    """Consent page in the login page's look: same card, logo, font and saved theme palette."""
     name = html.escape(client_name or "An MCP client")
     txn = html.escape(txn_id)
+    who = html.escape(user)
+    host = html.escape(urlparse(redirect_uri).netloc)
+    n = html.escape(nonce, quote=True)
+    account = f'<p class="note">Signed in as <strong>{who}</strong></p>' if who else ""
+    returns = f'<p class="note">You will return to <strong>{host}</strong></p>' if host else ""
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Connect to Odysseus</title>
+<title>Odysseus — Connect</title>
+<script nonce="{n}">
+try {{
+  var t = JSON.parse(localStorage.getItem('odysseus-theme')), s = document.documentElement.style;
+  if (t && t.colors) {{
+    var c = t.colors, a = c.advanced || {{}};
+    ['bg','fg','panel','border','red'].forEach(function(k) {{ if (c[k]) s.setProperty('--' + k, c[k]); }});
+    if (a.brandColor) s.setProperty('--brand-color', a.brandColor);
+  }}
+}} catch (e) {{}}
+</script>
 <style>
-body{{font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;color:#111}}
-button{{margin:.5rem .5rem 0 0;padding:.5rem 1rem;font-size:1rem}}
+@font-face {{ font-family: 'Fira Code'; font-weight: 400; font-display: swap; src: url('../static/fonts/FiraCode-Regular.woff2') format('woff2'); }}
+@font-face {{ font-family: 'Fira Code'; font-weight: 600; font-display: swap; src: url('../static/fonts/FiraCode-SemiBold.woff2') format('woff2'); }}
+:root {{ --bg: #282c34; --fg: #9cdef2; --panel: #111; --border: #355a66; --red: #e06c75; }}
+* {{ box-sizing: border-box; margin: 0; padding: 0; }}
+body {{
+  font-family: 'Fira Code', monospace; background: var(--bg); color: var(--fg);
+  display: flex; justify-content: center; align-items: flex-start;
+  min-height: 100vh; min-height: 100dvh; padding-top: 15vh;
+  background-image: radial-gradient(color-mix(in srgb, var(--fg) 5%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px; background-attachment: fixed;
+}}
+.card {{ background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 2rem; width: 360px; max-width: 90vw; }}
+.logo {{ text-align: center; margin-bottom: 1.5rem; }}
+.logo span {{
+  font-size: 2rem; font-weight: 600; letter-spacing: 0.04em;
+  background: linear-gradient(135deg, var(--brand-color, var(--red)), color-mix(in srgb, var(--brand-color, var(--red)) 60%, var(--fg)));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}}
+.logo-boat {{ width: 1.6rem; height: 1.6rem; margin-right: 0.4rem; vertical-align: -0.15em; color: var(--red); }}
+.ask {{ font-size: 0.95rem; line-height: 1.5; margin-bottom: 1rem; text-align: center; }}
+.note {{ color: color-mix(in srgb, var(--fg) 60%, transparent); font-size: 0.8rem; margin-bottom: 0.5rem; text-align: center; }}
+.actions {{ display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1.5rem; }}
+button {{
+  width: 100%; padding: calc(0.7rem + 1px) 0.7rem calc(0.7rem - 1px); border-radius: 6px; font-size: 1rem;
+  cursor: pointer; font-weight: 600; font-family: 'Fira Code', monospace;
+  border: none; background: color-mix(in srgb, var(--red) 78%, #000); color: #fff;
+}}
+button:hover {{ background: color-mix(in srgb, var(--red) 66%, black); }}
+button.secondary {{ background: transparent; color: var(--fg); border: 1px solid var(--border); }}
+button.secondary:hover {{ background: color-mix(in srgb, var(--fg) 8%, transparent); }}
+button:focus-visible {{ outline: 2px solid var(--red); outline-offset: 2px; }}
 </style></head><body>
-<h1>Connect</h1>
-<p>{name} is asking to use this Odysseus account.</p>
-<form method="POST" action="continue">
+<main class="card">
+<h1 class="logo"><svg class="logo-boat" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 4L16 22L6 22Z" fill="currentColor"/><path d="M16 8L16 22L24 22Z" fill="currentColor" opacity="0.6"/><path d="M4 24Q10 20 16 24Q22 28 28 24" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg><span>Odysseus</span></h1>
+<p class="ask"><strong>{name}</strong> wants to use your Odysseus account.</p>
+{account}
+{returns}
+<form method="POST" action="continue" class="actions">
 <input type="hidden" name="txn" value="{txn}">
-<button type="submit" name="allow" value="yes">Allow</button>
-<button type="submit" name="allow" value="no">Deny</button>
+<button type="submit" name="allow" value="yes" autofocus>Allow</button>
+<button type="submit" name="allow" value="no" class="secondary">Deny</button>
 </form>
+</main>
 </body></html>"""
 
 
@@ -295,6 +344,10 @@ def build_routes(deps: Any | None = None, data_dir: Path | None = None) -> list[
         if isinstance(root_path, str) and root_path:
             path = f"{root_path.rstrip('/')}{path}"
         return RedirectResponse(path, status_code=302, headers={"Cache-Control": "no-store"})
+
+    def _consent(request: Request, txn_id: str, client: dict, user: str, redirect_uri: str) -> HTMLResponse:
+        nonce = getattr(request.state, "csp_nonce", "") or ""
+        return HTMLResponse(_consent_html(txn_id, client.get("client_name", ""), user, redirect_uri, nonce))
 
     async def metadata(request: Request) -> Response:
         issuer = deps.issuer(request).rstrip("/")
@@ -373,7 +426,7 @@ def build_routes(deps: Any | None = None, data_dir: Path | None = None) -> list[
         user = deps.current_user(request)
         if not user:
             return _login_redirect(request, txn_id)
-        return HTMLResponse(_consent_html(txn_id, client.get("client_name", "")))
+        return _consent(request, txn_id, client, user, redirect_uri)
 
     async def continue_flow(request: Request) -> Response:
         if request.method == "GET":
@@ -391,7 +444,7 @@ def build_routes(deps: Any | None = None, data_dir: Path | None = None) -> list[
         if client is None:
             return _oauth_error("invalid_client", "Client is no longer registered")
         if request.method == "GET":
-            return HTMLResponse(_consent_html(txn_id, client.get("client_name", "")))
+            return _consent(request, txn_id, client, user, txn["redirect_uri"])
         form = await request.form()
         allow = str(form.get("allow") or "")
         store.pop_txn(txn_id)

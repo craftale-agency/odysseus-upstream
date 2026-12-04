@@ -137,6 +137,8 @@ def test_consent_pkce_refresh_and_restart(tmp_path):
     })
     assert auth.status_code == 200, auth.text
     assert "Allow" in auth.text
+    assert "Signed in as <strong>ppezz</strong>" in auth.text
+    assert "<strong>" + urlparse(REDIRECT).netloc + "</strong>" in auth.text
     txn = auth.text.split('name="txn" value="', 1)[1].split('"', 1)[0]
 
     denied = client.post("/oauth/continue", data={"txn": txn, "allow": "no"}, follow_redirects=False)
