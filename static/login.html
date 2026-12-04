@@ -427,6 +427,17 @@
     }
   }
 
+  // Only a same-origin path. Used after MCP OAuth sends the browser here.
+  function oauthNextPath() {
+    try {
+      const next = new URLSearchParams(window.location.search).get('next') || '';
+      if (next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && !next.includes('://')) {
+        return next;
+      }
+    } catch (e) {}
+    return '/';
+  }
+
   // Check auth status and fetch policy in parallel, but don't block the
   // authenticated redirect on the policy response.
   const policyPromise = fetch(appUrl('/api/auth/policy'), { credentials: 'same-origin' }).catch(() => null);
@@ -434,7 +445,7 @@
     const statusRes = await fetch(appUrl('/api/auth/status'), { credentials: 'same-origin' });
     const data = await statusRes.json();
     if (data.authenticated) {
-      window.location.replace(appUrl('/'));
+      window.location.replace(appUrl(oauthNextPath()));
       return;
     }
     signupAllowed = !!data.signup_enabled;
@@ -547,7 +558,7 @@
         sessionStorage.setItem('ody-prefetch-sessions', JSON.stringify(sess));
         sessionStorage.setItem('ody-prefetch-features', JSON.stringify(feat));
         sessionStorage.setItem('ody-prefetch-settings', JSON.stringify(sett));
-      }).catch(() => {}).finally(() => { window.location.replace(appUrl('/')); });
+      }).catch(() => {}).finally(() => { window.location.replace(appUrl(oauthNextPath())); });
     }
     async function doLogin(totpCode) {
       const loginBody = { username, password, remember };

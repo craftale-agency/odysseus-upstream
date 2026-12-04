@@ -314,6 +314,11 @@ if AUTH_ENABLED:
         "/api/health",
         "/api/version",
         "/login",
+        "/.well-known/oauth-authorization-server",
+        "/oauth/register",
+        "/oauth/authorize",
+        "/oauth/continue",
+        "/oauth/token",
     }
     AUTH_EXEMPT_PREFIXES = ["/static"]
     # Dynamic paths whose own handler proves identity via a path-embedded
@@ -1000,6 +1005,11 @@ app.include_router(setup_webhook_routes(webhook_manager, auth_manager, session_m
 # API Tokens
 from routes.api_token_routes import setup_api_token_routes
 app.include_router(setup_api_token_routes())
+
+# MCP OAuth authorization server (Roma and other MCP clients). Public paths
+# are listed in AUTH_EXEMPT_EXACT; the handlers send unsigned browsers to /login.
+from routes.mcp_oauth_as import install as install_mcp_oauth_as
+install_mcp_oauth_as(app)
 
 logger.info("Webhook & API token routes initialized")
 
