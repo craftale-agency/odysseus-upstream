@@ -37,7 +37,7 @@ def test_login_page_uses_mount_aware_urls():
     ):
         assert f"appUrl('{api_path}')" in html
 
-    assert "window.location.replace(appUrl('/'))" in html
+    assert "window.location.replace(appUrl(oauthNextPath()))" in html
     assert (
         "__odysseusLoginAppUrl || ((path) => path))('/static/js/theme.js')"
         in html

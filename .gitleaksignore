@@ -1,0 +1,10 @@
+# Known-false findings: the gitleaks job scans the whole history of every
+# branch, so these pre-existing fixtures flag every PR regardless of its diff.
+# c237a1cb: fake secrets planted on purpose inside the sanitizer test
+# (its job is to prove they get redacted).
+# dab66054: provenance manifest quoting upstream package identifiers.
+c237a1cb9cdb7586580f24598a49adb8c21cb4cf:tests/test_trace_artifact_sanitizer.py:generic-api-key:99
+dab660543b5b1b546df78adc9735cf1dddb1c8bf:THIRD_PARTY_PROVENANCE.json:generic-api-key:281
+dab660543b5b1b546df78adc9735cf1dddb1c8bf:THIRD_PARTY_PROVENANCE.json:generic-api-key:650
+dab660543b5b1b546df78adc9735cf1dddb1c8bf:THIRD_PARTY_PROVENANCE.json:generic-api-key:726
+dab660543b5b1b546df78adc9735cf1dddb1c8bf:THIRD_PARTY_PROVENANCE.json:generic-api-key:737
